@@ -23,19 +23,15 @@
 
 \begin{abstract}
 \noindent
-This note documents the physics implemented in \code{luminet\_physics.py} and the
-processing pipeline in \code{luminet\_render.py} and \code{make\_images.py}: a
-reproduction of Jean-Pierre Luminet's 1979 image of a Schwarzschild black hole
-surrounded by a thin accretion disk~\cite{luminet1979}. The reproduction follows
-Luminet's own method rather than modern backward ray tracing. Null geodesics are
-solved in closed form with Jacobi elliptic functions, parametrized by the orbit's
-periastron; the disk's emission uses the Page--Thorne steady-state thin-disk
-flux~\cite{pagethorne1974}; and the image is assembled by forward-mapping a
-curvilinear disk mesh onto the observer's sky, shaded by the combined
-gravitational and Doppler shift. We derive each ingredient, describe the
-numerical scheme, report the verification suite, and record two discrepancies
-found in the course of writing this up --- one of which is a genuine error in the
-flux law as coded.
+This note describes a reproduction of Luminet's 1979 image of a Schwarzschild
+black hole with a thin accretion disk~\cite{luminet1979}. It follows Luminet's
+method rather than backward ray tracing. Null geodesics are solved in closed
+form with Jacobi elliptic functions, parametrized by periastron. The disk
+emission is the Page--Thorne thin-disk flux~\cite{pagethorne1974}. The image is
+built by mapping a disk mesh forward onto the observer's sky and shading it by
+the combined gravitational and Doppler shift. We give the derivations, the
+numerical scheme, the verification tests, and a comparison with the original
+figure.
 \end{abstract}
 
 \IfFileExists{output/luminet_negative.png}{%
@@ -43,11 +39,11 @@ flux law as coded.
   \centering
   \includegraphics[width=\textwidth]{output/luminet_negative.png}
   \caption{The reproduction at the default settings: $\theta_0 = 80^\circ$, disk
-  from the ISCO to $100\,M$, plate half-width $30\,M$, stippled and inverted.
-  The near rim of the disk crosses in front of the shadow; the far side is lifted
-  into an arch above it by gravitational lensing; the left side is brighter by a
-  factor of several because the gas there is approaching. The thin arc hugging
-  the shadow is the secondary image, showing the disk's underside.}
+  from the ISCO to $200\,M$, plate half-width $34\,M$, stippled and inverted.
+  The near side of the disk passes in front of the shadow and the far side is
+  lensed into an arch above it. The left side is brighter because the gas there
+  is moving toward the observer. The thin arc around the shadow is the secondary
+  image, which shows the underside of the disk.}
   \end{figure}
 }{}
 
@@ -64,7 +60,7 @@ Schwarzschild,
           + \Bigl(1 - \frac{2M}{r}\Bigr)^{-1}\dd r^2
           + r^2\bigl(\dd\theta^2 + \sin^2\theta\,\dd\varphi^2\bigr).
 \end{equation}
-The landmarks that structure the whole calculation are the horizon $r_{\rm h} =
+The relevant radii are the horizon $r_{\rm h} =
 2M$, the unstable circular photon orbit $r_{\rm ph} = 3M$, and the innermost
 stable circular orbit $r_{\rm ISCO} = 6M$, which is where the disk's inner edge
 is placed. They appear in the code as \code{R\_HORIZON}, \code{R\_PHOTON\_SPHERE}
@@ -127,14 +123,13 @@ throughout is that $\psi = 0$ at infinity, where the photon is asymptotically
 travelling along $\mathbf n$ toward the observer, and $\psi$ increases as one
 traces the ray backwards, away from the observer and toward the hole.
 
-Equation~\eqref{eq:orbit2} is the exact null geodesic equation. The cubic term is
-the entirety of general relativity's contribution; dropping it gives a straight
-line in the plane, $u = \sin\psi / b$.
+Equation~\eqref{eq:orbit2} is exact. The $3Mu^2$ term is the relativistic
+correction; without it the solution is a straight line, $u = \sin\psi / b$.
 
 \subsection{Parametrization by periastron}
 
-Luminet's key move is to label an orbit not by its impact parameter $b$ but by
-its periastron $P$, the smallest radius it reaches. At the turning point
+Following Luminet, orbits are labelled by their periastron $P$ (the smallest
+radius reached) rather than by $b$. At the turning point
 $\dd u/\dd\psi = 0$ with $u = 1/P$, so \eqref{eq:orbit1} gives immediately
 \begin{equation}
   \frac{1}{b^{2}} = \frac{1}{P^{2}} - \frac{2M}{P^{3}}
@@ -148,13 +143,11 @@ $P = 3M$, where
   b_{\rm crit} = b(3M) = 3\sqrt{3}\,M \approx 5.196\,M,
 \end{equation}
 the critical impact parameter --- the angular radius of the black hole's shadow
-as seen from infinity, and the code's \code{B\_CRITICAL}. The reason for
-parametrizing by $P$ rather than $b$ is precisely that $b(P)$ is
-\emph{non-monotonic}: each $b > b_{\rm crit}$ corresponds to two orbits, one that
-turns around outside the photon sphere and one that would turn around inside it
-(and hence never escapes). Parametrizing by $P$ picks out the physical branch
-$P > 3M$ automatically and makes the inversion in Section~\ref{sec:invert} a
-plain monotone root find.
+as seen from infinity (\code{B\_CRITICAL} in the code). Since $b(P)$ is not
+monotonic, each $b > b_{\rm crit}$ corresponds to two values of $P$, one outside
+the photon sphere and one inside it. Using $P$ as the parameter and restricting
+to $P > 3M$ selects the physical branch and makes the inversion in
+Section~\ref{sec:invert} a monotone root find.
 
 \subsection{Closed-form solution in Jacobi elliptic functions}
 \label{sec:elliptic}
@@ -226,11 +219,9 @@ everything, with $M = 1$:
   \label{eq:luminet}
 \end{equation}
 This is \code{inverse\_radius(P, psi)}, with \eqref{eq:Q}, \eqref{eq:modulus}
-and \eqref{eq:zetainf} supplied by \code{\_elliptic\_parameters}. It is exact:
-no series expansion, no weak-field approximation. Because $\sn^2$ is periodic,
-the same expression continues smoothly through the turning point and describes
-the outbound leg, and indeed photons that wind around the hole many times, at no
-extra cost.
+and \eqref{eq:zetainf} supplied by \code{\_elliptic\_parameters}. The
+expression is exact. Because $\sn^2$ is periodic, it also covers the outbound leg
+after periastron and orbits that wind around the hole more than once.
 
 \paragraph{A note on conventions.}
 SciPy's \code{ellipj} and \code{ellipkinc} take the \emph{parameter} $m = k^2$
@@ -253,10 +244,9 @@ $2\psi_{\rm peri}$ in total, so the deflection relative to a straight line is
 \begin{equation}
   \Delta\psi = 2\psi_{\rm peri}(P) - \pi,
 \end{equation}
-the function \code{deflection\_angle}. This quantity is not used to form the
-image, but it is the cleanest handle for verification: it must reduce to
-Einstein's $4M/b$ in the weak field (Section~\ref{sec:verify}) and diverge
-logarithmically as $P \to 3M$.
+the function \code{deflection\_angle}. It is not used to form the image but is
+used in verification: it should reduce to $4M/b$ in the weak field
+(Section~\ref{sec:verify}) and diverge logarithmically as $P \to 3M$.
 
 %======================================================================
 \section{The two families of ray}
@@ -264,14 +254,13 @@ logarithmically as $P \to 3M$.
 
 Equation~\eqref{eq:luminet} describes every ray that reaches a periastron outside
 the photon sphere and escapes --- equivalently, every ray with
-$b > b_{\rm crit}$. That is not all the light in the picture.
+$b > b_{\rm crit}$. Some of the image comes from other rays.
 
-Consider a photon emitted from the \emph{near} rim of the disk, the part the
-observer sees crossing in front of the shadow. Traced backwards from the observer,
-such a ray comes in from infinity and strikes the disk while still heading
-inward; it never turns around. Had the disk not been there, it would have plunged
-through the horizon. These rays have $b < b_{\rm crit}$ and simply have no
-periastron, so Luminet's parametrization does not reach them.
+Light from the near side of the disk, the part seen in front of the shadow,
+reaches the observer along rays that, traced backwards, hit the disk while still
+moving inward. Without the disk they would fall into the horizon. These rays
+have $b < b_{\rm crit}$ and no periastron, so the parametrization by $P$ does
+not apply.
 
 For this branch the code integrates the quadrature form of~\eqref{eq:orbit1}
 directly. With no turning point the integrand never vanishes, and
@@ -280,11 +269,10 @@ directly. With no turning point the integrand never vanishes, and
      \frac{\dd u}{\sqrt{\,1/b^{2} - u^{2} + 2Mu^{3}\,}}
   \label{eq:plunge}
 \end{equation}
-is a perfectly ordinary smooth integral. Better, because the disk starts at the
-ISCO, $u$ never exceeds $1/6$, which keeps the path well away from the
-near-double root at $u \approx 1/3$ that would otherwise stiffen the integrand as
-$b \to b_{\rm crit}$. Fixed-order Gauss--Legendre quadrature is therefore
-accurate to roundoff. The implementation, \code{sweep\_angle\_inbound}, maps
+is a smooth integral. Since the disk starts at the ISCO, $u \le 1/6$, which
+stays away from the near-double root at $u \approx 1/3$ that appears as
+$b \to b_{\rm crit}$. Fixed-order Gauss--Legendre quadrature is accurate to
+roundoff. The implementation, \code{sweep\_angle\_inbound}, maps
 $[-1,1] \to [0, 1/r_{\rm e}]$ by $u = \tfrac{1}{2}u_{\rm e}(x+1)$ and applies a
 64-node rule:
 \begin{equation}
@@ -295,8 +283,7 @@ The nodes and weights are computed once at import time.
 
 The two branches meet at $b = b_{\rm crit}$, where the periastron parametrization
 degenerates to $P \to 3M$. Continuity across that seam is checked explicitly in
-Section~\ref{sec:verify}; the two independent calculations agree to the last bit
-of double precision.
+Section~\ref{sec:verify}; the two calculations agree to double precision.
 
 %======================================================================
 \section{From a disk element to a point on the sky}
@@ -323,13 +310,13 @@ Each solution is a distinct image of the same disk element:
 
 \begin{itemize}
 \item \textbf{Order 0, the direct image}, $\psi = \gamma$. The photon takes the
-      short way round. This is the familiar bright warped disk.
-\item \textbf{Order 1, the secondary or ``ghost'' image}, $\psi = 2\pi - \gamma$.
-      The photon passes around the far side of the hole, and because it arrives
-      at the disk from the other side, it shows the disk's \emph{underside}. It
-      appears squeezed into a thin arc hugging the shadow.
-\item Higher orders pile up exponentially fast against the shadow's edge and
-      contribute negligibly.
+      shorter way around.
+\item \textbf{Order 1, the secondary image}, $\psi = 2\pi - \gamma$. The photon
+      passes around the far side of the hole and reaches the disk from below, so
+      this image shows the underside. It appears as a thin arc around the
+      shadow.
+\item Higher orders lie exponentially close to the shadow edge and are
+      neglected.
 \end{itemize}
 
 This is \code{sweep\_angle(phi, theta0, order)}. Odd orders take
@@ -341,9 +328,8 @@ $\psi = 2\pi n - \gamma$ and even orders $\psi = 2\pi n + \gamma$.
 Given a disk element at $(r_{\rm e}, \phi)$ and an image order, the required
 sweep angle $\psi$ follows from~\eqref{eq:gamma}. What remains is the inverse
 problem: \emph{which} ray connects them, i.e.\ what is its impact parameter $b$?
-This is the computational core, \code{solve\_impact\_parameter}, and it is where
-essentially all the runtime goes --- a full image requires several hundred
-thousand such inversions.
+This is \code{solve\_impact\_parameter}, and it accounts for most of the
+runtime; a full image needs several hundred thousand inversions.
 
 The branch is selected first. A ray that grazes the photon sphere sweeps a
 definite angle $\psi_{\rm crit}(r_{\rm e})$ on its way in to $r_{\rm e}$,
@@ -364,19 +350,16 @@ sphere. The code (\code{solve\_periastron}) runs 60 bisection steps, which
 reduces the bracket by $2^{-60}$ and therefore converges to machine precision for
 any disk of practical size. $b$ then follows from~\eqref{eq:bofP}.
 
-Bisection is chosen over Newton's method deliberately. It cannot diverge, needs
-no derivative of an elliptic function, and --- the decisive point --- it is
-trivially vectorizable: every element of the mesh takes the same 60 steps, so the
-whole image is inverted with 60 array operations rather than a Python loop over
-$10^5$ points.
+Bisection is used instead of Newton's method because it cannot diverge, needs
+no derivatives, and vectorizes easily: every mesh element takes the same 60
+steps, so the whole mesh is inverted with 60 array operations.
 
 \paragraph{Plunging branch.} Here $\psi(b, r_{\rm e})$ from~\eqref{eq:plunge}
 increases with $b$, so the same vectorized bisection applies directly on
 $b \in (0,\, b_{\rm crit})$.
 
-A residual \code{NaN} is returned where no ray from infinity connects the
-observer to a given point at all. In practice, with the branch handling above,
-this set is empty; the completeness check in Section~\ref{sec:verify} confirms
+\code{NaN} is returned where no ray connects the observer to a given point. With
+both branches handled this does not occur; the completeness check in Section~\ref{sec:verify} confirms
 that every sample of the disk maps somewhere on the sky, for both image orders.
 
 \subsection{Projection onto the sky}
@@ -405,19 +388,16 @@ This is \code{sky\_coordinates}. For odd image orders the photon sweeps past
 $\pi$, which places the image on the opposite side of the sky; the code
 implements this as $(X, Y) \to (-X, -Y)$.
 
-Equation~\eqref{eq:sky} contains the whole geometry of the famous picture. Far
-from the hole $b \to r$ and it reduces to the classical foreshortened ellipse
-with semi-axes $r$ and $r\cos\theta_0$. Close in, the growth of $b$ with sweep
-angle lifts the far side of the disk up over the hole, producing the arch above
-the shadow, while the near side --- reached by plunging rays with small $b$ ---
-stays low and crosses in front.
+Far from the hole $b \to r$ and~\eqref{eq:sky} reduces to an ellipse with
+semi-axes $r$ and $r\cos\theta_0$. Closer in, $b$ grows with sweep angle, which
+raises the far side of the disk into the arch above the shadow. The near side,
+reached by plunging rays with small $b$, stays low and passes in front.
 
 \subsection{Self-occultation by the disk}
 
-The direct image is unobstructed, but the higher-order images are formed by
-photons that loop around the hole, and on the way they punch through the
-equatorial plane. Wherever such a crossing lands on the opaque disk, that light
-never reaches us.
+The direct image is unobstructed. Photons forming higher-order images cross
+the equatorial plane before reaching the observer, and if a crossing lands on
+the opaque disk the light is blocked.
 
 Resolving the photon's height above the plane along its orbit gives
 \begin{equation}
@@ -429,32 +409,26 @@ orders traverse the plane in the opposite sense. The crossings are therefore at
   \text{even orders:} \quad &\psi = \gamma,\; \gamma + \pi,\; \gamma + 2\pi,\;\dots \\
   \text{odd orders:}  \quad &\psi = \pi - \gamma,\; 2\pi - \gamma,\; \dots
 \end{align}
-and the target crossing --- the one where the photon actually meets its emitting
-element --- is the $(\text{order}+1)$-th. Every crossing before it is a chance for
-the disk to get in the way. The radius at each earlier crossing is evaluated with
+and the emitting crossing is the $(\text{order}+1)$-th. The radius at each earlier crossing is evaluated with
 the same closed form~\eqref{eq:luminet}, and the sample is discarded if it lands
 between $r_{\rm ISCO}$ and $r_{\rm out}$. This is \code{plane\_crossings} and
 \code{occulted\_by\_disk}.
 
-The effect is large and physically important: it is what squeezes the secondary
-image down from a broad annulus into the thin arc that hugs the shadow. At
-$\theta_0 = 80^\circ$ with a disk out to $100\,M$, roughly a third of the
-secondary image is blocked this way. Section~\ref{sec:registration} shows that
-this occultation is what reconciles the model with the 1979 plate.
+Occultation is what reduces the secondary image from a broad annulus to a thin
+arc. At $\theta_0 = 80^\circ$ with a disk out to $100\,M$, about a third of the
+secondary image is blocked. It also matters for the comparison with the 1979
+figure (Section~\ref{sec:registration}).
 
 %======================================================================
 \section{Photometry}
-
-Geometry decides where the disk appears; photometry decides how bright each part
-of it is, and the answer is dominated by a single factor.
 
 \subsection{Emitted flux: the Page--Thorne thin disk}
 \label{sec:pt}
 
 The disk is taken to be a steady-state, geometrically thin, optically thick
-accretion flow with a zero-torque inner boundary at the ISCO. Under those
-assumptions the locally emitted flux is fixed entirely by conservation of mass,
-energy, and angular momentum --- no viscosity prescription is needed. The
+accretion flow with a zero-torque inner boundary at the ISCO. Under these
+assumptions the emitted flux follows from conservation of mass, energy and
+angular momentum, independent of the viscosity. The
 Page--Thorne result~\cite{pagethorne1974} is
 \begin{equation}
   F(r) = \frac{\dot M}{4\pi\sqrt{g}}\,
@@ -478,16 +452,10 @@ For Schwarzschild the integral evaluates in closed form. With $M = 1$,
                      {(\sqrt r - \sqrt 3)(\sqrt 6 + \sqrt 3)}\right].
   \label{eq:ptclosed}
 \end{equation}
-This is \code{intrinsic\_flux(r)}, returned in units of $3M\dot M/8\pi$. Two
-features matter for the picture: the bracket vanishes identically at $r = 6$, so
-the disk fades to zero at its inner edge (the zero-torque condition), and at
-large $r$ the bracket $\to \sqrt r$, giving the Newtonian thin-disk falloff
-$F \propto r^{-3}$. Between them the flux peaks at $r \approx 9.55\,M$.
-
-\medskip
-\noindent\textbf{Discrepancy.} The code as written uses $\sqrt 3/3$ as the
-logarithm's coefficient rather than $\sqrt 3/2$. Section~\ref{sec:discrepancies}
-documents the check that establishes $\sqrt 3/2$ and quantifies the effect.
+This is \code{intrinsic\_flux(r)}, returned in units of $3M\dot M/8\pi$. The
+bracket vanishes at $r = 6$ (zero torque at the inner edge), and at large $r$ it
+tends to $\sqrt r$, giving $F \propto r^{-3}$. The flux peaks at
+$r \approx 9.55\,M$.
 
 \subsection{Redshift: gravity and Doppler together}
 
@@ -496,8 +464,8 @@ $u^\mu = u^t(1, 0, 0, \Omega)$, and normalization $u^\mu u_\mu = -1$ gives
 \begin{equation}
   u^{t} = \frac{1}{\sqrt{1 - 3M/r}} .
 \end{equation}
-The divergence at $r = 3M$ is the photon sphere reasserting itself: no material
-circular orbit exists inside it.
+This diverges at $r = 3M$, inside which no circular orbits exist for massive
+particles.
 
 The frequency ratio between emission and reception is
 $1 + z = (p_\mu u^\mu)_{\rm emit} / (p_\mu u^\mu)_{\rm obs}$. The observer at
@@ -511,7 +479,7 @@ $p_t = -E$ and $p_\varphi = L_z$,
 Here $L_z$ is the photon's angular momentum about the \emph{disk's} axis, which
 is not the same as its total $L$ unless the orbit happens to be equatorial.
 
-The remaining step is what makes the formula usable. The photon's angular
+To express $L_z$ in terms of image coordinates, note that the photon's angular
 momentum vector is $\mathbf L = \mathbf r \times \mathbf p$, and evaluated on its
 asymptote at infinity --- offset from the centre by $b\,\hat{\mathbf e}_\perp$ and
 directed along $\mathbf n$ --- this is $\mathbf L / E = b\,(\hat{\mathbf e}_\perp
@@ -521,7 +489,6 @@ directed along $\mathbf n$ --- this is $\mathbf L / E = b\,(\hat{\mathbf e}_\per
   \frac{L_z}{E} = -\,b\,\sin\theta_0 \frac{\sin\phi}{\sin\gamma}
                 = -\sin\theta_0\, X .
 \end{equation}
-So the photon's conserved $L_z$ is read directly off its position on the sky.
 Substituting into~\eqref{eq:redshift1} yields Luminet's compact form,
 \begin{equation}
   \boxed{\;
@@ -529,16 +496,13 @@ Substituting into~\eqref{eq:redshift1} yields Luminet's compact form,
   \;}
   \label{eq:redshift}
 \end{equation}
-which is \code{redshift\_factor(r, X, theta0)}. Note that $X$ is the actual sky
-coordinate of the image in question, so the secondary image automatically
-receives the Doppler shift appropriate to \emph{its} location, sign flip included.
+which is \code{redshift\_factor(r, X, theta0)}. $X$ is the sky coordinate of
+the image being shaded, so the secondary image gets the correct Doppler shift
+for its own position.
 
-The numerator is the special-relativistic Doppler and beaming term, the
-denominator the gravitational redshift. The $X$-dependence is the entire reason
-the image is lopsided: at $X > 0$ the gas recedes and dims, at $X < 0$ it
-approaches and is beamed bright. At $\theta_0 = 80^\circ$ the disk's orbital
-speed at the inner edge is a substantial fraction of $c$ and the effect is
-dramatic.
+The numerator is the Doppler term and the denominator the gravitational
+redshift. The dependence on $X$ makes the image asymmetric: gas at $X > 0$
+recedes and appears dimmer, gas at $X < 0$ approaches and appears brighter.
 
 \subsection{Observed flux}
 
@@ -548,63 +512,55 @@ geodesics in vacuum. Integrating over frequency gives the bolometric relation
   F_{\rm obs} = \frac{F_{\rm emit}}{(1+z)^{4}},
   \label{eq:flux4}
 \end{equation}
-which is \code{observed\_flux}. Because the exponent is four, the modest velocity
-asymmetry in~\eqref{eq:redshift} is amplified into a very large brightness
-asymmetry. The verification suite measures a factor of $7.1$ between the peak
-flux on the approaching and receding sides --- and this, not the lensing, is what
-a viewer notices first about the image.
+which is \code{observed\_flux}. The fourth power turns a modest difference in
+$1+z$ into a large difference in brightness: at $\theta_0 = 80^\circ$ the peak
+flux on the approaching side is $5.9$ times that on the receding side.
 
 %======================================================================
 \section{Assembling the image}
 
 \subsection{Forward mapping of a curvilinear mesh}
 
-Modern renderers ray trace backwards: for each pixel, integrate a geodesic until
-it hits the disk or the horizon. Luminet could not afford that on a 1978
-mainframe, and did the opposite --- and so does this code. A grid of disk
+Most modern renderers trace rays backwards from each pixel. Luminet instead
+mapped the disk forward onto the sky, and this code does the same. A grid of disk
 elements $(r_i, \phi_j)$ is mapped \emph{forward} onto the sky by the machinery
 above, producing a deformed quadrilateral mesh with a flux value at each vertex.
 This is \code{image\_of\_disk}, which returns arrays of $X$, $Y$, flux,
 $1+z$, $b$, and the originating $(r, \phi)$, all shaped
 \code{(n\_radii, n\_azimuth)}.
 
-The advantage is that the expensive geodesic inversion is performed once per mesh
-vertex --- a few hundred thousand times --- rather than once per pixel, and every
-one of those inversions is vectorized. A $3200\times1900$ render costs a few
-seconds of geodesic work rather than minutes.
+The geodesic inversion is done once per mesh vertex (a few hundred thousand
+times) rather than once per pixel, and is vectorized. For a $3200\times1900$
+image the geodesic work takes a few seconds.
 
-The radial grid is logarithmic by default. Both the surface brightness (which
-falls as $r^{-3}$) and the lensing distortion vary fastest near the inner edge,
-so a geometric spacing puts samples where the image actually changes. With a disk
-running from $6\,M$ to $100\,M$, a linear grid would leave the bright inner
-annulus --- which is essentially the entire visible image --- coarsely sampled.
+The radial grid is logarithmic, since both the brightness ($\propto r^{-3}$)
+and the lensing distortion change fastest near the inner edge.
 
 \subsection{Rasterization, tone mapping, and layering}
 
 The mesh is painted into a floating-point brightness buffer by Matplotlib's
 \code{pcolormesh} with Gouraud shading (\code{luminet\_render.rasterize}), which
 interpolates flux bilinearly across each deformed quad. Layers are drawn in
-order, with the secondary image first so that the opaque direct image overpaints
-it wherever the two overlap --- the disk is in front of its own ghost.
+order, with the secondary image first so that the direct image covers it where
+they overlap.
 
-The disk spans several decades of brightness, so a linear map to display values
-would show a bright smear and nothing else. The tone curve is
+Matplotlib's canvas is 8-bit, so the linear field is passed through it with a
+steep encoding exponent and decoded afterwards; otherwise the faint outer disk
+would quantize to zero. The tone curve is then applied to the decoded field:
 \begin{equation}
   v = \left[\min\!\left(\frac{F}{F_{\rm scale}},\, 1\right)\right]^{1/\gamma},
 \end{equation}
-with $F_{\rm scale}$ set to a high percentile (default $99.5$) of the direct
-image's flux, and $\gamma$ controlling the mid-tone rolloff. Rendering is done at
-2$\times$ linear supersampling and box-filtered down, which antialiases the very
-thin structures near the shadow edge.
+with $F_{\rm scale}$ set to a percentile (default $99$) of the direct image's
+flux and $\gamma$ defaulting to $1$. Rendering uses 2$\times$ supersampling with
+a box filter.
 
 \subsection{Reproducing the 1979 medium}
 
-The last stage is not physics but it is the reason the original looks the way it
-does. Luminet had no means of printing a greyscale photograph from his mainframe.
-He plotted isoradial and isophote curves, inked the image by hand as a field of
-dots whose density tracked the brightness, and photographed the drawing as a
-\emph{negative} --- which is why the famous picture is a white disk on a black
-ground, visibly made of grain.
+Luminet's figure was not printed directly from the computer. He plotted
+isoradial and isophote curves, inked the image by hand as dots whose density
+followed the brightness, and photographed the drawing as a negative. This is why
+the original is a white disk on black with visible grain. The final stage of the
+pipeline imitates this.
 
 Two ink models are provided:
 
@@ -613,17 +569,14 @@ Two ink models are provided:
   \emph{area} with the local brightness, which is how a printer's screen behaves.
   Centres are jittered and radii scattered, and coverage is antialiased over the
   final pixel.
-\item[\code{stipple}] varies the dot \emph{density} instead, as a hand does: dots
-  are kept with probability $v^{\,\alpha}$ and sized between $r_{\min}$ and
-  $r_{\max}$, so the field both thins out and fines down as it darkens. Dim
-  regions become sparse scatters with bare paper between them, and only near the
-  top of the range do dots crowd together and flood to solid.
+\item[\code{stipple}] varies the dot \emph{density}: dots are kept with
+  probability $v^{\,\alpha}$ and sized between $r_{\min}$ and $r_{\max}$, so dim
+  regions become sparse and bright regions fill in.
 \end{description}
 
-Stippling is the default, because that sparseness is most of what makes the
-original read as airy and hand-made rather than as a mechanical screen. The array
-is then inverted to give the negative. Dot spacing scales with output resolution
-so the grain stays the same relative size at any size of print.
+Stippling is the default because it looks closer to the hand-inked original.
+The result is inverted to give the negative. Dot spacing scales with output
+width so the grain has the same relative size at any resolution.
 
 \IfFileExists{output/luminet_isoradials.png}{%
   \begin{figure}[h]
@@ -631,8 +584,7 @@ so the grain stays the same relative size at any size of print.
   \includegraphics[width=\textwidth]{output/luminet_isoradials.png}
   \caption{Isoradials: the images of circles of constant disk radius. Each circle
   maps to a closed, off-centre, pinched loop. Heavy lines are the direct image,
-  fine lines the secondary image, broken where the disk occults it. These are the
-  curves Luminet computed and inked by hand.}
+  fine lines the secondary image, broken where the disk occults it.}
   \end{figure}
 }{}
 
@@ -645,9 +597,8 @@ secondary-image loops are clipped where the disk occults them.
 \section{Verification}
 \label{sec:verify}
 
-Closed-form elliptic solutions are compact and easy to get subtly wrong, so
-\code{verify\_physics.py} checks every component against something derived a
-different way. All checks pass; representative numbers are collected below.
+\code{verify\_physics.py} checks each component against an independent
+calculation. All checks pass; results are summarized below.
 
 \begin{table}[h]
 \centering
@@ -668,6 +619,9 @@ Photon sphere
 Zero-torque boundary
   & $F(6M)$
   & $0$ exactly \\
+Disk flux
+  & closed form vs.\ quadrature of~\eqref{eq:ptmaster}
+  & relative error $\lesssim 10^{-15}$ \\
 Newtonian disk limit
   & $F r^{3}$ as $r\to\infty$
   & $0.99997$ at $r = 10^{10}$ \\
@@ -685,187 +639,126 @@ Image completeness
   & $0$ of $57600$ \\
 Doppler asymmetry
   & peak flux, approaching vs.\ receding
-  & $7.08\times$ \\
+  & $5.85\times$ \\
 \bottomrule
 \end{tabular}
 \caption{Verification results at $\theta_0 = 80^\circ$.}
 \end{table}
 
-Several of these are stronger than they look. The deflection test does not merely
-confirm the leading $4M/b$; by subtracting three known terms of the Schwarzschild
-expansion it confirms that what remains falls off as $b^{-3}$, which tests the
-elliptic machinery at fourth order. The far-field test similarly resolves a
-residual lensing correction that dies as $1/r$ against a geometric prediction.
-The branch-continuity test compares two entirely independent computations ---
-Jacobi elliptic functions and Gauss--Legendre quadrature --- at the point where
-the periastron parametrization degenerates, and they agree exactly.
+The deflection test subtracts three terms of the weak-field expansion and checks
+that the residual falls off as expected, which tests the elliptic solution beyond
+leading order. The flux test is needed in addition to the two limit checks,
+because $F(6M) = 0$ and $F \propto r^{-3}$ hold for any value of the logarithm's
+coefficient in~\eqref{eq:ptclosed}; only the comparison with the integral fixes
+it.
 
 %======================================================================
-\section{Registration against the 1979 plate}
+\section{Comparison with the 1979 figure}
 \label{sec:registration}
 
-\code{compare\_original.py} fits the render to a scan of the published figure.
-The scan and the render disagree about tone for reasons that have nothing to do
-with physics --- film response, scanner, JPEG, the age of the paper --- so the
-render is histogram-matched to the scan before anything is compared. What remains
-is geometry: is the shadow the right size, is it in the right place, is the bright
-core on the right side and the right distance out.
-
-Registration is a three-stage coarse-to-fine grid search over the plate scale
-(px per $M$) and the hole's centre, scoring with normalized cross-correlation on
-a blurred, downsampled copy. Correlation on standardized images is already
-invariant to the brightness and contrast offsets that do not matter here, which
-makes the sweep affordable; the full histogram match is applied once at the end
-for the reported numbers and pictures.
-
-Two findings came out of that fit and changed the model.
+\code{compare\_original.py} compares a render with a scan of the published
+figure. Because the scan's tone depends on film, scanning and paper, the render is
+histogram-matched to the scan first, so the comparison is mainly of geometry.
+Scale (px per $M$) and centre are fitted by a coarse-to-fine grid search that
+maximizes normalized cross-correlation between blurred, downsampled copies.
 
 \IfFileExists{output/compare_overlay.png}{%
   \begin{figure}[h]
   \centering
   \includegraphics[width=0.9\textwidth]{output/compare_overlay.png}
-  \caption{Registration overlay: the 1979 scan in red, this render in cyan, grey
-  where they agree. Produced by \code{compare\_original.py} after histogram
-  matching, so what is visible is geometric disagreement only.}
+  \caption{Registration overlay: the 1979 scan in red, the render in cyan, grey
+  where they agree.}
   \end{figure}
 }{}
 
-\paragraph{The plate is a crop of a larger disk.} The registration puts the frame
-edge at about $30\,M$, which at first looks like the disk's outer rim. It is not.
-Because $F \propto r^{-3}$, the rim is lost in the background long before it is
-reached; the disk's edge is simply never visible in the original.
+Against a $2800\times1384$ scan, the fit puts the frame edge at about
+$31\,M$. This is a crop, not the edge of the disk: since $F \propto r^{-3}$, the
+outer disk fades into the background well before the frame edge.
 
-\paragraph{The ghost image's lower arc is real, and the disk's size is what hides
-it.} Rendered with a $30\,M$ disk, the secondary image places a broad bright bowl
-below the hole that the original does not have. Deleting the ghost improves the
-fit, which looks like evidence that Luminet omitted it. He did not. Those
-particular photons cross the disk plane between $30\,M$ and $61\,M$ on their way
-to us, so a disk reaching past $\sim\!61\,M$ swallows them --- while the arc
-\emph{above} the shadow, whose photons thread the ISCO hole at $3.4$--$5.0\,M$,
-survives untouched. That is exactly the structure of the original.
+The outer radius of the disk is constrained by the secondary image. With a
+$30\,M$ disk, the secondary image produces a bright arc below the shadow that the
+original does not show. The photons forming that arc cross the disk plane
+between $30\,M$ and $61\,M$, so a larger disk occults them. The arc above the
+shadow comes from photons that cross the plane inside the ISCO, at
+$3.4$--$5.0\,M$, and is unaffected. Table~\ref{tab:rout} shows the effect on the
+fit.
 
 \begin{table}[h]
 \centering
 \small
 \begin{tabular}{@{}lc@{}}
 \toprule
-\textbf{model} & \textbf{correlation} \\
+$r_{\rm out}$ & \textbf{correlation} \\
 \midrule
-$30\,M$ disk, ghost included               & 0.949 \\
-$30\,M$ disk, ghost deleted                & 0.966 \\
-$60\,M$ disk, ghost included and correctly occulted & 0.967 \\
-$400\,M$ disk                              & 0.968 \\
+$30\,M$  & 0.897 \\
+$60\,M$  & 0.912 \\
+$100\,M$ & 0.911 \\
+$200\,M$ & 0.911 \\
+$400\,M$ & 0.911 \\
 \bottomrule
 \end{tabular}
-\caption{Correlation against the scan. It plateaus where the physics says it
-should, and the effect does not run away: a larger disk casts a larger ghost, but
-the two do not chase each other. Measured against the image's peak brightness,
-the ghost surviving inside the plate is 31\% at $30\,M$, 2.7\% at $60\,M$, and
-zero from $100\,M$ on.}
+\caption{Correlation with the scan for several outer radii, at
+$\theta_0 = 80^\circ$.}
+\label{tab:rout}
 \end{table}
 
-The defaults follow: a disk from the ISCO out to $100\,M$, drawn on a plate
-$30\,M$ in half-width, at $\theta_0 = 80^\circ$. Anything past $100\,M$ fits
-identically --- the image cannot constrain it. At the best-fit scale of
-$9.63$ px per $M$, what survives is:
+The fit does not improve beyond $r_{\rm out} \approx 60\,M$. The default is
+$200\,M$, which lets the disk extend past the frame. With that default the fitted
+scale is $43.8$ px per $M$, and:
 
 \begin{table}[h]
 \centering
 \small
 \begin{tabular}{@{}lcc@{}}
 \toprule
- & \textbf{original} & \textbf{this render} \\
+ & \textbf{scan} & \textbf{render} \\
 \midrule
-brightest point & $X = -9.92\,M$, $Y = +0.77\,M$ & $X = -9.19\,M$, $Y = +0.66\,M$ \\
-shadow edge, left & $5.50\,M$ & $5.45\,M$ \\
-left/right brightness ratio & 1.129 & 1.140 \\
+brightest point & $X = -9.74\,M$, $Y = +0.63\,M$ & $X = -10.70\,M$, $Y = +0.49\,M$ \\
+left/right brightness ratio & 1.445 & 1.483 \\
+top of shadow & $5.46\,M$ & $7.13\,M$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \noindent
-The one place they still part company is the top of the shadow, where the scan
-shows light $1.4\,M$ closer in than the render does. Note that these registration
-numbers were produced with the flux law as coded; see
-Section~\ref{sec:discrepancies}.
+The main disagreement is the shadow. In the render, the shadow and the secondary
+arc are larger relative to the disk than in the scan, and the top of the shadow
+is about $1.7\,M$ higher. Possible causes include a slightly different
+inclination or plate scale in the original, the hand-inking of the shadow
+boundary, or effects not modelled here such as finite disk thickness.
 
 %======================================================================
-\section{Two discrepancies}
+\section{Animations}
+
+\code{animate\_disk.py} and \code{animate\_flyaround.py} produce videos in the
+same style. The image of a steady disk does not change in time, so the
+animations show the gas instead: each dot is a tracer on a circular Keplerian
+orbit, drawn at its sky position with its observed flux.
+
+Since the map from $(r, \phi)$ to the sky does not depend on time, it is
+tabulated once and interpolated for each frame. Each dot is weighted by the
+Jacobian $|\partial(X,Y)/\partial(r,\phi)|$ so that surface brightness does not
+depend on how tracers bunch up under the mapping. \code{animate\_flyaround.py}
+also varies the inclination. It tabulates $b(r_{\rm e}, \psi)$, which does not
+depend on $\theta_0$, so one table serves every viewing angle. Changing the
+azimuth of the camera would have no effect, since the disk is axisymmetric.
+
+%======================================================================
+\section{Known issue: image orders above 1}
 \label{sec:discrepancies}
 
-\subsection{The Page--Thorne logarithm coefficient}
-
-The bracket in \code{intrinsic\_flux} is coded with $\sqrt3/3$ where
-equation~\eqref{eq:ptclosed} has $\sqrt3/2$. Two independent tests establish that
-$\sqrt3/2$ is correct.
-
-\paragraph{Against the Page--Thorne master formula.} Evaluating
-\eqref{eq:ptmaster} by numerical quadrature at 30-digit precision and taking the
-ratio to the closed form gives $1.000000000000$ at every radius tested from
-$r = 6.001$ to $r = 10^4$ for $\sqrt3/2$. For $\sqrt3/3$ the ratio is $0.0005$ at
-$r = 6.001$, $0.195$ at $r = 6.5$, $0.62$ at $r = 10$, and only creeps toward
-unity as $r \to \infty$.
-
-\paragraph{Against the global energy budget.} The Page--Thorne flux must satisfy
-\begin{equation}
-  \int_{r_{\rm ISCO}}^{\infty} F(r)\, E(r)\, 4\pi r\, \dd r
-    = \dot M\,\bigl(1 - E_{\rm ISCO}\bigr) = 0.0571909584\,\dot M,
-\end{equation}
-the standard $5.72\%$ radiative efficiency of a Schwarzschild disk. With
-$\sqrt3/2$ the integral returns $0.0571909584$, matching to all twelve digits
-computed. With $\sqrt3/3$ it returns $0.0722$, overshooting the available binding
-energy by 26\%.
-
-\paragraph{Why the existing tests miss it.} \code{verify\_physics.py} checks that
-the flux vanishes at the ISCO and that $F r^3 \to 1$ at large $r$. Both are
-\emph{independent of the coefficient}: at $r = 6$ the logarithm's argument is
-exactly 1 so the term vanishes whatever multiplies it, and at large $r$ the
-logarithm tends to a constant while $\sqrt r$ diverges, so the term drops out of
-the asymptotics. The two tests bracket the coefficient without constraining it.
-
-\paragraph{Effect on the image.} The error is confined to emission, not geometry,
-so the shadow, the lensing and the ghost image are unaffected. But it
-over-brightens the inner disk substantially, exactly where the image is brightest:
-
-\begin{table}[h]
-\centering
-\small
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-$r/M$ & 6.5 & 8 & 10 & 20 & 50 & 100 \\
-\midrule
-coded / correct & 5.13 & 2.12 & 1.61 & 1.23 & 1.10 & 1.06 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\noindent
-The peak of the emission profile moves from $9.55\,M$ to $8.37\,M$. Since the
-tone map is normalized to a high percentile of the flux, the visible consequence
-is a modest redistribution of contrast toward the inner edge rather than an
-overall brightening --- which is presumably why it survived the registration fit.
-The correlation figures in Section~\ref{sec:registration} would need
-recomputation after a fix.
-
-The fix is one character, at \code{luminet\_physics.py:342}.
-
-\subsection{Sweep angles at order $\ge 2$}
-
 \code{sweep\_angle} returns $\psi = 2\pi n + \gamma$ for even orders, so order 2
-gives $4\pi + \gamma$; but \code{plane\_crossings} enumerates the crossings before
-the target as $\gamma, \gamma+\pi$, implying a target of $2\pi + \gamma$. The two
-functions disagree about what order 2 means. This is latent: every caller in the
-repository uses only orders 0 and 1, where the two agree and where the physics
-checks pass. It matters only if higher orders are ever enabled --- for which the
-occultation bookkeeping would need to be revisited anyway, since photons at those
-orders cross the disk plane several times.
+gives $4\pi + \gamma$. \code{plane\_crossings} lists the crossings before the
+target as $\gamma, \gamma+\pi$, which implies a target of $2\pi + \gamma$. The two
+functions are consistent for orders 0 and 1, which are the only ones used. They
+would need to be reconciled before higher orders are enabled.
 
 %======================================================================
 \section{Summary of the pipeline}
 
 \begin{enumerate}
 \item Choose $\theta_0$, $r_{\rm in} = 6M$, $r_{\rm out}$, and build a
-      logarithmic--uniform mesh in $(r, \phi)$.
+      mesh in $(r, \phi)$, logarithmic in $r$ and uniform in $\phi$.
 \item For each image order, compute the required sweep angle $\psi$ from the
       geometry, $\cos\gamma = \sin\theta_0\cos\phi$.
 \item Invert the orbit for the impact parameter $b$: vectorized bisection on the
@@ -878,7 +771,7 @@ orders cross the disk plane several times.
       $F_{\rm obs} = F_{\rm emit}/(1+z)^4$.
 \item For orders $\ge 1$, discard samples whose earlier equatorial-plane
       crossings land on the opaque disk.
-\item Rasterize the deformed mesh with Gouraud shading, ghost first and direct
+\item Rasterize the deformed mesh with Gouraud shading, secondary image first and direct
       image over it; tone map; supersample and downsample.
 \item Convert the brightness field to ink --- stipple by default --- and invert
       to a negative.
