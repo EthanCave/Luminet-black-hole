@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ethancave.github.io/Luminet-black-hole/sitemap.xml

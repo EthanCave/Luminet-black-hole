@@ -1,11 +1,26 @@
 # Luminet's black hole, recomputed
 
+<table>
+  <tr>
+    <td><img src="docs/img/luminet_negative.png" alt="Stippled negative render of a Schwarzschild black hole with a thin accretion disk, in the style of Luminet's 1979 plate"></td>
+    <td><img src="docs/img/luminet_smooth.jpg" alt="Continuous greyscale render of the same black hole and accretion disk"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Stippled negative, as in the 1979 plate</sub></td>
+    <td align="center"><sub>Continuous greyscale</sub></td>
+  </tr>
+</table>
+
+**[Project page, animations and full derivation →](https://ethancave.github.io/Luminet-black-hole/)**
+
 This reproduces Jean-Pierre Luminet's 1979 image of a Schwarzschild black hole
 with a thin accretion disk. It uses the same method Luminet used: closed-form
 null geodesics and a forward-mapped disk mesh, not backward ray tracing. The
 output is a stippled negative that resembles the original plate.
 
-The full derivation is in [luminet_writeup.tex](luminet_writeup.tex).
+The full derivation is in [luminet_writeup.tex](luminet_writeup.tex), and
+[on the web](https://ethancave.github.io/Luminet-black-hole/writeup.html) with
+rendered equations.
 
 ## Requirements
 

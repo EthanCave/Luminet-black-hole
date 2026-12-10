@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luminet's 1979 Black Hole Image, Recomputed in Python</title>
+<meta name="description" content="A Python reproduction of Jean-Pierre Luminet's 1979 black hole simulation: closed-form Schwarzschild null geodesics, a Page–Thorne accretion disk and a forward-mapped mesh, rendered as a stippled negative like the original.">
+<link rel="canonical" href="https://ethancave.github.io/Luminet-black-hole/">
+<meta name="author" content="Ethan Cave">
+<meta name="theme-color" content="#0b0b0c">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Luminet's black hole, recomputed">
+<meta property="og:title" content="Luminet's 1979 black hole image, recomputed in Python">
+<meta property="og:description" content="Closed-form Schwarzschild geodesics, a Page–Thorne thin disk and a forward-mapped mesh: Luminet's original method, reimplemented and checked.">
+<meta property="og:url" content="https://ethancave.github.io/Luminet-black-hole/">
+<meta property="og:image" content="https://ethancave.github.io/Luminet-black-hole/img/social_preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Stippled negative image of a black hole with a thin accretion disk, lensed into an arch above the shadow">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="style.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "Luminet black hole",
+  "description": "Python reproduction of Jean-Pierre Luminet's 1979 image of a Schwarzschild black hole with a thin accretion disk, using closed-form null geodesics and the Page–Thorne disk flux.",
+  "codeRepository": "https://github.com/EthanCave/Luminet-black-hole",
+  "programmingLanguage": "Python",
+  "author": { "@type": "Person", "name": "Ethan Cave" },
+  "image": "https://ethancave.github.io/Luminet-black-hole/img/social_preview.png",
+  "keywords": "black hole, Luminet 1979, Schwarzschild, null geodesics, accretion disk, Page-Thorne, gravitational lensing, general relativity, Python"
+}
+</script>
+</head>
+<body>
+
+<header class="site">
+  <a href="./">Luminet's black hole, recomputed</a>
+  <nav>
+    <a href="./" aria-current="page">Overview</a>
+    <a href="writeup.html">Derivation</a>
+    <a href="https://github.com/EthanCave/Luminet-black-hole">GitHub</a>
+  </nav>
+</header>
+
+<figure class="hero">
+  <img src="img/luminet_negative.png" width="1600" height="792"
+       alt="Stippled negative image of a Schwarzschild black hole with a thin accretion disk seen from 10 degrees above the disk plane. The far side of the disk is lensed into an arch over the black shadow; the left side is brighter.">
+</figure>
+
+<main>
+
+<h1>Luminet's 1979 black hole image, recomputed in Python</h1>
+<p class="subtitle">Closed-form Schwarzschild geodesics, a Page–Thorne accretion disk, and the same forward-mapping method Luminet used.</p>
+
+<p class="lede">In 1979 Jean-Pierre Luminet computed the first image of a black hole surrounded by a
+glowing accretion disk, then inked it by hand, dot by dot. This project reproduces that
+image from scratch, following his method rather than modern backward ray tracing.</p>
+
+<div class="buttons">
+  <a class="primary" href="https://github.com/EthanCave/Luminet-black-hole">View the code on GitHub</a>
+  <a href="writeup.html">Read the full derivation</a>
+</div>
+
+<h2>What you're looking at</h2>
+
+<p>The observer sits 10° above the plane of a thin disk orbiting a non-rotating
+(Schwarzschild) black hole. Light from the far side of the disk is bent over the top of
+the hole, so the disk appears to wrap into an arch above the shadow. The near side passes
+in front. The left side is brighter because the gas there is moving toward you, and the
+observed flux scales as \((1+z)^{-4}\). The thin ring hugging the shadow is the
+<em>secondary image</em>: light that went around the back of the hole and shows the
+underside of the disk.</p>
+
+<div class="pair">
+  <figure>
+    <img src="img/luminet_negative.png" width="1600" height="792" loading="lazy"
+         alt="Stippled negative render, in the style of Luminet's 1979 plate">
+    <figcaption>Stippled and inverted, as in the 1979 plate.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/luminet_smooth.jpg" width="1600" height="792" loading="lazy"
+         alt="Continuous greyscale render of the same black hole and disk">
+    <figcaption>The same flux field in continuous greyscale.</figcaption>
+  </figure>
+</div>
+
+<h2>Animations</h2>
+
+<figure>
+  <video controls muted loop playsinline preload="metadata" poster="media/flyaround_poster.jpg" width="960" height="540">
+    <source src="media/luminet_flyaround.mp4" type="video/mp4">
+  </video>
+  <figcaption>Camera fly-around: tracer particles on Keplerian orbits while the viewing
+  inclination sweeps from edge-on to face-on and back. A full-quality 1080p version is
+  <a href="https://github.com/EthanCave/Luminet-black-hole/tree/main/output_anim">in the repository</a>.</figcaption>
+</figure>
+
+<figure>
+  <video controls muted loop playsinline preload="metadata" poster="media/orbit_poster.jpg" width="1280" height="720">
+    <source src="media/luminet_orbit.mp4" type="video/mp4">
+  </video>
+  <figcaption>The orbiting disk at a fixed 80° inclination.</figcaption>
+</figure>
+
+<h2>Isoradials</h2>
+
+<figure>
+  <img src="img/luminet_isoradials.png" width="1600" height="792" loading="lazy"
+       alt="Isoradial curves: images of circles of constant radius in the accretion disk, distorted by gravitational lensing into pinched, off-centre loops">
+  <figcaption>Images of circles of constant disk radius. Heavy lines are the direct image,
+  fine lines the secondary image, broken where the disk blocks it. Luminet published the
+  same kind of figure in 1979.</figcaption>
+</figure>
+
+<h2>How it works</h2>
+
+<p>Units are \(G = c = M = 1\): the horizon is at \(r = 2\), the photon sphere at
+\(r = 3\), and the disk's inner edge at the ISCO, \(r = 6\).</p>
+
+<h3>Closed-form null geodesics</h3>
+<p>Photon orbits obey \((\mathrm{d}u/\mathrm{d}\psi)^2 = 1/b^2 - u^2 + 2u^3\) with
+\(u = 1/r\). For rays that turn around outside the photon sphere, the solution is exact in
+Jacobi elliptic functions, parametrized by periastron \(P\) as Luminet did:</p>
+\[
+\frac{1}{r} = -\frac{Q - P + 2}{4P} + \frac{Q - P + 6}{4P}\,
+\mathrm{sn}^2\!\left(\frac{\psi}{2}\sqrt{\frac{Q}{P}} + F(\zeta_\infty, k),\, k\right),
+\qquad Q^2 = (P-2)(P+6).
+\]
+<p>Rays that hit the near side of the disk before turning around are handled with 64-point
+Gauss–Legendre quadrature. The two branches agree to double precision at
+\(b = 3\sqrt3\).</p>
+
+<h3>Forward mapping of the disk</h3>
+<p>Instead of tracing a ray per pixel, each point \((r, \phi)\) of a disk mesh is mapped
+<em>forward</em> to sky coordinates \((X, Y)\) by solving for the impact parameter of the
+ray that connects it to the observer, using vectorized bisection. This is done for the
+direct and secondary images, and secondary-image samples that cross the opaque disk on the
+way out are dropped.</p>
+
+<h3>Page–Thorne accretion disk flux</h3>
+<p>Emission follows the Page–Thorne thin-disk profile, which vanishes at the ISCO and falls
+as \(r^{-3}\) far out. The observed flux is \(F/(1+z)^4\), with gravitational and Doppler
+shifts combined in Luminet's compact form</p>
+\[
+1 + z = \frac{1 + \Omega \sin\theta_0\, X}{\sqrt{1 - 3/r}}.
+\]
+
+<h3>Rendering like 1979</h3>
+<p>Luminet plotted his results, inked the image by hand as dots whose density followed the
+brightness, and photographed it as a negative. The last stage of the pipeline does the same:
+Gouraud-shaded rasterization, tone mapping, stippling, inversion.</p>
+
+<p><a href="writeup.html">The full derivation</a> covers every step, with equations.</p>
+
+<h2>Verification</h2>
+
+<p><code>verify_physics.py</code> checks each piece against an independent calculation:</p>
+
+<table>
+  <thead><tr><th>Check</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Elliptic orbit vs. direct integration of \(u'' + u = 3u^2\)</td><td>\(5\times10^{-12}\)</td></tr>
+    <tr><td>Closed-form Page–Thorne flux vs. numerical quadrature</td><td>\(\lesssim 10^{-15}\)</td></tr>
+    <tr><td>Weak-field deflection vs. \(4/b + 15\pi/4b^2 + 128/3b^3\)</td><td>\(2\times10^{-10}\) at \(b = 5001\)</td></tr>
+    <tr><td>Branch continuity at \(b = 3\sqrt3\)</td><td>identical to double precision</td></tr>
+    <tr><td>Unmapped mesh samples (orders 0 and 1)</td><td>0 of 57 600</td></tr>
+    <tr><td>Approaching vs. receding peak brightness</td><td>5.9×</td></tr>
+  </tbody>
+</table>
+
+<p>Registered against a scan of the 1979 figure, the render reaches a normalized
+cross-correlation of 0.911. The main remaining difference is the size of the shadow; the
+<a href="writeup.html#comparison">write-up discusses it</a>.</p>
+
+<h2>Run it yourself</h2>
+
+<p>Requires Python 3 with <code>numpy</code>, <code>scipy</code> and <code>matplotlib</code>
+(plus <code>imageio-ffmpeg</code> for the animations).</p>
+
+<pre><code>git clone https://github.com/EthanCave/Luminet-black-hole.git
+cd Luminet-black-hole
+python3 make_images.py          # still images -> output/
+python3 verify_physics.py       # physics checks
+python3 animate_flyaround.py    # 30 s camera fly-around</code></pre>
+
+<h2>References</h2>
+<ul>
+  <li>J.-P. Luminet, <em>Image of a spherical black hole with thin accretion disk</em>,
+    Astronomy &amp; Astrophysics 75, 228 (1979).</li>
+  <li>D. N. Page and K. S. Thorne, <em>Disk-accretion onto a black hole</em>,
+    Astrophysical Journal 191, 499 (1974).</li>
+</ul>
+
+</main>
+
+<footer class="site">
+  By Ethan Cave · Source and full-resolution images on
+  <a href="https://github.com/EthanCave/Luminet-black-hole">GitHub</a>
+</footer>
+
+<script>
+window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' } };
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</body>
+</html>
